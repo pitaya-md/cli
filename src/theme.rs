@@ -93,7 +93,7 @@ fn check_manifest(report: &mut Report, theme: &Theme) {
     if theme.display_name.trim().is_empty() || theme.author.trim().is_empty() {
         report.fail(
             "displayName and author are required",
-            "add them to manifest.json",
+            "add them to pitaya.json",
         );
     }
     if !rules::is_plain_semver(&theme.version) {
@@ -102,11 +102,8 @@ fn check_manifest(report: &mut Report, theme: &Theme) {
             "pre-release suffixes break update checks",
         );
     }
-    if !theme.min_app_version.is_empty() && !rules::is_plain_semver(&theme.min_app_version) {
-        report.fail(
-            "minAppVersion must be MAJOR.MINOR.PATCH",
-            "use a plain version",
-        );
+    if !theme.requires.is_empty() && !rules::is_plain_semver(&theme.requires) {
+        report.fail("requires must be MAJOR.MINOR.PATCH", "use a plain version");
     }
     if theme.description.len() < 10 {
         report.warn(

@@ -123,7 +123,7 @@ pitaya check
 pitaya pack
 ```
 
-`pack` writes `manifest.json`, both stylesheets, and any local files the CSS names.
+`pack` writes `pitaya.json`, both stylesheets, and any local files the CSS names.
 
 ## Templates
 
