@@ -1,0 +1,29 @@
+{
+  "name": "@pitaya.md/cli",
+  "version": "0.1.0",
+  "publishConfig": {
+    "access": "public",
+    "tag": "test"
+  },
+  "description": "Installs the pitaya command, which reaches a Pitaya vault.",
+  "license": "AGPL-3.0-or-later",
+  "bin": {
+    "pitaya": "pitaya.js"
+  },
+  "files": [
+    "install.js",
+    "pitaya.js",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "postinstall": "node install.js",
+    "test": "node --test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/pitaya-md/cli.git"
+  }
+}

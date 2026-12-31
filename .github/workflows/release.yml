@@ -1,0 +1,195 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version in npm/package.json, for example 0.1.0-test.5
+        required: true
+        type: string
+      npm_only:
+        description: Only publish to npm, from a tag that already has its release
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Choose the tag
+        id: version
+        env:
+          INPUT: ${{ inputs.version }}
+          NPM_ONLY: ${{ inputs.npm_only }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "Run this workflow from main, not from $GITHUB_REF_NAME." >&2
+            exit 1
+          fi
+          version=${INPUT#v}
+          tags=$(git ls-remote --tags origin "refs/tags/v$version")
+          if [ "$NPM_ONLY" = true ]; then
+            if [ -z "$tags" ]; then
+              echo "The tag v$version does not exist." >&2
+              exit 1
+            fi
+            echo "tag=v$version" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          package=$(jq -r .version npm/package.json)
+          if [ "$version" != "$package" ]; then
+            echo "The version is $version, but npm/package.json says $package." >&2
+            exit 1
+          fi
+          if [ -n "$tags" ]; then
+            echo "The tag v$version already exists." >&2
+            exit 1
+          fi
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: ${{ matrix.os }} ${{ matrix.arch }}
+    needs: version
+    if: ${{ !inputs.npm_only }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            os: linux
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            os: linux
+            arch: arm64
+          - runner: macos-15-intel
+            target: x86_64-apple-darwin
+            os: darwin
+            arch: amd64
+          - runner: macos-latest
+            target: aarch64-apple-darwin
+            os: darwin
+            arch: arm64
+          - runner: windows-latest
+            target: x86_64-pc-windows-msvc
+            os: windows
+            arch: amd64
+          - runner: windows-11-arm
+            target: aarch64-pc-windows-msvc
+            os: windows
+            arch: arm64
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+      - name: Build release archive
+        shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.tag }}
+          TARGET: ${{ matrix.target }}
+        run: sh scripts/release.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pitaya-${{ matrix.os }}-${{ matrix.arch }}
+          path: dist/release/pitaya_*
+          if-no-files-found: error
+
+  release:
+    name: Release
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist/release
+          merge-multiple: true
+      - name: Check release scripts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck zip
+          shellcheck install.sh uninstall.sh scripts/release.sh
+      - name: Write checksums
+        run: |
+          cp install.sh install.ps1 uninstall.sh uninstall.ps1 dist/release/
+          cd dist/release
+          sha256sum pitaya_* install.sh install.ps1 uninstall.sh uninstall.ps1 > checksums.txt
+          ls -1
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          files: |
+            dist/release/pitaya_*
+            dist/release/checksums.txt
+            dist/release/install.sh
+            dist/release/install.ps1
+            dist/release/uninstall.sh
+            dist/release/uninstall.ps1
+          generate_release_notes: true
+          prerelease: ${{ contains(needs.version.outputs.tag, '-') }}
+
+  npm:
+    name: npm
+    needs: [version, release]
+    if: >-
+      ${{ !cancelled() && needs.version.result == 'success' &&
+      (needs.release.result == 'success' || inputs.npm_only) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+    defaults:
+      run:
+        working-directory: npm
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: refs/tags/${{ needs.version.outputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install an npm that can publish without a token
+        run: npm install -g npm@12.2.3
+      - name: Check the version and its release
+        run: |
+          package=$(jq -r .version package.json)
+          if [ "v$package" != "$TAG" ]; then
+            echo "The tag is $TAG, but npm/package.json says $package." >&2
+            exit 1
+          fi
+          curl -fsSL -o /dev/null "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/checksums.txt"
+      - name: Publish as latest
+        run: |
+          name=$(jq -r .name package.json)
+          if [ -n "$(npm view "$name@${TAG#v}" version 2>/dev/null)" ]; then
+            npm dist-tag add "$name@${TAG#v}" latest
+          else
+            npm publish --tag latest
+          fi
+      - name: Move the test tag
+        run: npm dist-tag add "$(jq -r .name package.json)@${TAG#v}" test

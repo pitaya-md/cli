@@ -1,0 +1,46 @@
+[package]
+name = "pitaya"
+description = "The Pitaya command: agent memory, and plugins, themes, and templates."
+edition = "2024"
+license = "AGPL-3.0-or-later"
+publish = false
+rust-version = "1.100"
+
+[dependencies]
+agent_tools = { git = "https://github.com/furqas/pitaya", rev = "cd7505452abd1c41d8bddd58f98d9e68342e8930", package = "agent_tools" }
+anyhow = "1.0"
+mcp_server = { git = "https://github.com/furqas/pitaya", rev = "cd7505452abd1c41d8bddd58f98d9e68342e8930", package = "mcp_server" }
+memory = { git = "https://github.com/furqas/pitaya", rev = "cd7505452abd1c41d8bddd58f98d9e68342e8930", package = "memory" }
+merge = { git = "https://github.com/furqas/pitaya", rev = "cd7505452abd1c41d8bddd58f98d9e68342e8930", package = "merge" }
+notes_index = { git = "https://github.com/furqas/pitaya", rev = "cd7505452abd1c41d8bddd58f98d9e68342e8930", package = "notes_index" }
+notify = "8.2"
+regex = "1.11"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sync = { git = "https://github.com/furqas/pitaya", rev = "cd7505452abd1c41d8bddd58f98d9e68342e8930", package = "sync" }
+tempfile = "3.27"
+ureq = { version = "2.12", features = ["json", "native-certs"] }
+url = "2.5"
+sync_client = { git = "https://github.com/furqas/pitaya", rev = "cd7505452abd1c41d8bddd58f98d9e68342e8930", package = "sync_client" }
+sync_engine = { git = "https://github.com/furqas/pitaya", rev = "cd7505452abd1c41d8bddd58f98d9e68342e8930", package = "sync_engine" }
+vault = { git = "https://github.com/furqas/pitaya", rev = "cd7505452abd1c41d8bddd58f98d9e68342e8930", package = "vault" }
+
+[build-dependencies]
+serde_json = "1.0"
+
+[dev-dependencies]
+pretty_assertions = "1.4"
+secrets = { git = "https://github.com/furqas/pitaya", rev = "cd7505452abd1c41d8bddd58f98d9e68342e8930", package = "secrets" }
+sync_test_server = { git = "https://github.com/furqas/pitaya", rev = "cd7505452abd1c41d8bddd58f98d9e68342e8930", package = "sync_test_server" }
+
+[[test]]
+name = "cloud"
+path = "tests/cloud.rs"
+
+[[test]]
+name = "cli"
+path = "tests/cli.rs"
+
+[[test]]
+name = "plugins"
+path = "tests/plugins.rs"

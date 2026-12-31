@@ -1,0 +1,6 @@
+/bin/
+/dist/
+/target/
+*.exe
+.DS_Store
+

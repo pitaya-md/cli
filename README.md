@@ -1,0 +1,156 @@
+# Pitaya CLI
+
+The `pitaya` command. It talks to the memory of a vault, and it creates, checks, packs, and develops plugins, themes, and templates.
+
+The command is AGPL-3.0-or-later, because it links the engine of the app.
+
+The CLI stays on your machine. It does not log in to GitHub, commit, tag, or open registry pull requests. Publish a release with the tools you already use; attach the files from `pitaya pack`.
+
+## Install
+
+macOS and Linux:
+
+```sh
+curl -fsSL https://github.com/pitaya-md/cli/releases/latest/download/install.sh | sh
+```
+
+Windows PowerShell:
+
+```powershell
+irm https://github.com/pitaya-md/cli/releases/latest/download/install.ps1 | iex
+```
+
+The script detects the system, downloads the matching archive from the latest GitHub release, checks `checksums.txt`, and installs `pitaya` into `~/.local/bin`. Set `PITAYA_VERSION=v0.2.0` to pin a release, or `PITAYA_INSTALL_DIR` to choose another folder.
+
+npm, which a cloud agent can already reach:
+
+```sh
+npm install -g @pitaya.md/cli@test
+```
+
+## Uninstall
+
+macOS and Linux:
+
+```sh
+curl -fsSL https://github.com/pitaya-md/cli/releases/latest/download/uninstall.sh | sh
+```
+
+Windows PowerShell:
+
+```powershell
+irm https://github.com/pitaya-md/cli/releases/latest/download/uninstall.ps1 | iex
+```
+
+The script removes `pitaya` from `~/.local/bin`, or from `PITAYA_INSTALL_DIR` when that folder was used to install. Vaults and CLI config stay where they are. Until the next release, run `sh uninstall.sh` or `.\uninstall.ps1` from this repository.
+
+From this repository:
+
+```sh
+cargo build --release
+./target/release/pitaya --help
+```
+
+The build needs the crates of [pitaya-md/pitaya](https://github.com/pitaya-md/pitaya).
+
+## Memory
+
+```sh
+./target/release/pitaya recall "editor GPUI" --agent codex --vault ~/Notes
+```
+
+| Command | What it does |
+| --- | --- |
+| `pitaya recall [query]` | Passages that matter, within a token budget. Without a query, the briefing. |
+| `pitaya read <path>` | One section of a note the agent may read. |
+| `pitaya remember` | Stores a memory. `--text-file` for several lines. |
+| `pitaya revise` / `retire` | Changes or retires a memory. |
+| `pitaya suggest` / `suggest-note` | Proposes a change; the note stays until the person accepts. |
+| `pitaya mcp` | Answers an agent over standard input, as the app does today. |
+
+Every memory command needs `--agent`. `--run` keeps the writes of one conversation together.
+
+On a machine without the vault, set `PITAYA_AGENT` to the line from Create Access. The command then works on that vault on the sync server, inside the folders that the access reaches. Every access writes memories. One that may edit also changes notes:
+
+| Command | What it does |
+| --- | --- |
+| `pitaya list [folder]` | The folders and notes of one folder, with the version of each note. |
+| `pitaya write <note>` | Creates a note. With `--version`, replaces the text that was read at that version. |
+| `pitaya edit <note>` | Changes exact passages (`--old`, `--new`), or adds to the end (`--append`). |
+| `pitaya move <note> <new path>` | Moves or renames a note and corrects the links to it. |
+| `pitaya delete <note> --version <n>` | Deletes a note. The person can bring it back in Pitaya. |
+
+`pitaya read` shows the version of a note. When someone else changed the note since then, the command keeps both changes, or writes nothing and says so.
+
+The notes are decrypted only on this machine. The command keeps what it downloaded, encrypted with the key of the vault, in the cache folder of the user, and removes it when the access ends.
+
+To undo a change, open the history of the note in Pitaya: each version shows the name of the access that wrote it. Deleted notes come back from Deleted Notes. There is no command that undoes everything an agent did.
+
+Known limit: the line of the access does not say whether the vault is private. A sync server that lies could give the agent another key and read what the agent writes from then on. It could not read the notes that exist. Use a server that you trust.
+
+## Plugin tools
+
+| Command | What it does |
+| --- | --- |
+| `pitaya create [name]` | Scaffolds a `--plugin`, `--theme`, or `--template`. |
+| `pitaya dev` | Builds if needed, copies into a vault, and rebuilds on change. `--once` installs and exits. `--clean` removes only the copy this command installed. |
+| `pitaya check` | Runs the Marketplace checks. `--strict` fails on warnings. `--json` prints the report. |
+| `pitaya pack` | Writes release assets to `dist/pitaya-build/assets`. |
+| `pitaya status` | Reads the public registry listing, votes, downloads, and blocks. |
+| `pitaya version` | Prints the CLI version. |
+
+`dev` remembers the last vault. You can also pass `--vault` or set `PITAYA_VAULT`.
+
+## Plugins
+
+```sh
+pitaya create hello --plugin
+cd hello
+pitaya dev --vault ~/Notes
+pitaya check
+pitaya pack
+```
+
+The bundle is CommonJS. `@pitaya.md/api`, `@codemirror/state`, and `@codemirror/view` may stay external.
+
+The scaffold vendors a local `@pitaya.md/api` so `create`, `check`, and `pack` work before that package is on npm. Point `package.json` at the published package when you use the full API.
+
+## Themes
+
+```sh
+pitaya create warm-notes --theme
+pitaya check
+pitaya pack
+```
+
+`pack` writes `manifest.json`, both stylesheets, and any local files the CSS names.
+
+## Templates
+
+```sh
+pitaya create daily --template
+pitaya check
+pitaya pack
+pitaya dev --vault ~/Notes --once
+```
+
+`pack` writes the share bundle Pitaya reads (`format`, `kind`, `files`). `dev` adds a note template to `<vault>/.pitaya/templates`.
+
+## Registry
+
+`status` reads `cortex-md/registry` by default. Set `PITAYA_REGISTRY=owner/repo` to use another public registry.
+
+## Releasing the CLI
+
+1. Set the new version in `npm/package.json` and merge it into `main`.
+2. Run the `Release` workflow from `main` with that version. It builds the six programs, creates the tag and the GitHub release, then publishes the npm package as `latest` and `test`. Pushing the tag `v<version>` by hand does the same.
+
+If only the npm step is missing, run the workflow with `npm_only` and the version of the existing tag.
+
+The workflow publishes without a token. The npm package has a trusted publisher for `pitaya-md/cli` and `release.yml`, which must allow `npm publish` and `npm dist-tag`.
+
+## License
+
+AGPL-3.0-or-later. See `LICENSE`.
+
+The name and the logo of Pitaya are not part of the license.
