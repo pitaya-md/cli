@@ -12,6 +12,28 @@ use crate::{
     plugin, rules, ux,
 };
 
+macro_rules! plugin_api {
+    ($($name:literal),+ $(,)?) => {
+        [$((
+            concat!("vendor/pitaya-api/", $name),
+            include_str!(concat!("../vendor/pitaya-api/", $name)),
+        )),+]
+    };
+}
+
+const PLUGIN_API: [(&str, &str); 10] = plugin_api![
+    "LICENSE",
+    "README.md",
+    "package.json",
+    "dist/definePlugin.d.ts",
+    "dist/definePlugin.js",
+    "dist/globals.d.ts",
+    "dist/index.d.ts",
+    "dist/index.js",
+    "dist/types.d.ts",
+    "dist/types.js",
+];
+
 #[derive(Clone, Debug)]
 pub struct Options {
     pub kind: Kind,
@@ -128,56 +150,7 @@ fn write_plugin(dir: &Path, opts: &Options) -> anyhow::Result<()> {
             "include": ["src"],
         }))?,
     );
-    files.insert(
-        "vendor/pitaya-api/package.json",
-        pretty(&json!({
-            "name": "@pitaya.md/api",
-            "version": "0.2.0",
-            "type": "module",
-            "main": "./index.js",
-            "types": "./index.d.ts",
-            "exports": { ".": { "types": "./index.d.ts", "import": "./index.js" } },
-        }))?,
-    );
-    files.insert(
-        "vendor/pitaya-api/index.js",
-        "export function definePlugin(definition) {\n\treturn definition\n}\nexport const PLUGIN_PERMISSIONS = []\n".to_owned(),
-    );
-    files.insert(
-        "vendor/pitaya-api/index.d.ts",
-        r#"export type PluginManifest = {
-	id: string
-	name: string
-	version: string
-	minAppVersion: string
-	author: string
-	description: string
-	icon: string
-	main?: string
-	permissions?: readonly string[]
-}
-
-export type PluginContext = {
-	editor: {
-		insertAtCursor(text: string): void
-	}
-}
-
-export declare function definePlugin(definition: {
-	manifest: PluginManifest
-	contributes?: {
-		commands?: Array<{
-			id: string
-			label: string
-			icon?: string
-			defaultHotkey?: string
-			run: (ctx: PluginContext) => void
-		}>
-	}
-}): unknown
-"#
-        .to_owned(),
-    );
+    files.extend(PLUGIN_API.map(|(name, content)| (name, content.to_owned())));
     files.insert(
         "src/index.ts",
         format!(
