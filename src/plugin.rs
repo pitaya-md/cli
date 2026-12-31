@@ -106,6 +106,7 @@ pub fn check(dir: &Path, plugin: &Plugin) -> Report {
     let mut report = Report::new();
     report.section("Manifest");
     check_manifest(&mut report, plugin);
+    check_styles(&mut report, dir, plugin);
     report.section("Bundle");
     check_bundle(&mut report, dir, plugin);
     report
@@ -113,12 +114,8 @@ pub fn check(dir: &Path, plugin: &Plugin) -> Report {
 
 pub fn install_files(dir: &Path, plugin: &Plugin) -> anyhow::Result<Vec<File>> {
     let Some(main_path) = rules::safe_relative_path(&plugin.main) else {
-        anyhow::bail!(
-            "manifest.main {:?} is not a safe relative path",
-            plugin.main
-        );
+        anyhow::bail!("main {:?} is not a safe relative path", plugin.main);
     };
-    let release_manifest = manifest::release_plugin_manifest(dir)?;
     let bundle = dir.join(&main_path);
     if !bundle.exists() {
         anyhow::bail!("bundle {main_path} not found; run the build first");
@@ -126,8 +123,8 @@ pub fn install_files(dir: &Path, plugin: &Plugin) -> anyhow::Result<Vec<File>> {
     let mut files = vec![
         File {
             path: manifest::FILE_NAME.to_owned(),
-            source: None,
-            content: Some(release_manifest),
+            source: Some(manifest::path(dir)),
+            content: None,
         },
         File {
             path: main_path,
@@ -135,10 +132,16 @@ pub fn install_files(dir: &Path, plugin: &Plugin) -> anyhow::Result<Vec<File>> {
             content: None,
         },
     ];
-    let styles = dir.join("styles.css");
-    if styles.exists() {
+    if !plugin.styles.is_empty() {
+        let Some(relative) = rules::safe_relative_path(&plugin.styles) else {
+            anyhow::bail!("styles {:?} is not a safe relative path", plugin.styles);
+        };
+        let styles = dir.join(&relative);
+        if !styles.exists() {
+            anyhow::bail!("stylesheet {relative} not found");
+        }
         files.push(File {
-            path: "styles.css".to_owned(),
+            path: relative,
             source: Some(styles),
             content: None,
         });
@@ -159,11 +162,11 @@ fn check_manifest(report: &mut Report, plugin: &Plugin) {
     require(report, "description", &plugin.description);
     require(report, "icon", &plugin.icon);
     version(report, "version", &plugin.version);
-    version(report, "minAppVersion", &plugin.min_app_version);
-    if !plugin.author_url.is_empty() && !rules::is_https_url(&plugin.author_url) {
+    version(report, "requires", &plugin.requires);
+    if !plugin.website.is_empty() && !rules::is_https_url(&plugin.website) {
         report.fail(
-            "authorUrl must be an https URL",
-            "use https:// or remove authorUrl",
+            "website must be an https URL",
+            "use https:// or remove website",
         );
     }
     for problem in rules::screenshot_problems(&plugin.screenshots) {
@@ -173,6 +176,12 @@ fn check_manifest(report: &mut Report, plugin: &Plugin) {
         report.fail(
             "main is missing or unsafe",
             r#"set "main": "dist/index.js""#,
+        );
+    }
+    if !plugin.publisher.is_empty() && !rules::is_github_user(&plugin.publisher) {
+        report.fail(
+            "publisher must be a GitHub user",
+            "write the name without @, or remove publisher",
         );
     }
     let unknown: Vec<&str> = plugin
@@ -192,6 +201,26 @@ fn check_manifest(report: &mut Report, plugin: &Plugin) {
     }
 }
 
+fn check_styles(report: &mut Report, dir: &Path, plugin: &Plugin) {
+    if plugin.styles.is_empty() {
+        if dir.join("styles.css").exists() {
+            report.warn(
+                "styles.css is not used",
+                r#"add "styles": "styles.css" to pitaya.json, or remove the file"#,
+            );
+        }
+        return;
+    }
+    match rules::safe_relative_path(&plugin.styles) {
+        None => report.fail("styles is not a safe relative path", "use styles.css"),
+        Some(path) if !dir.join(&path).is_file() => report.fail(
+            format!("stylesheet {path} was not found"),
+            "create the file or remove styles",
+        ),
+        Some(_) => {}
+    }
+}
+
 fn check_bundle(report: &mut Report, dir: &Path, plugin: &Plugin) {
     let Some(main_path) = rules::safe_relative_path(&plugin.main) else {
         return;
@@ -200,7 +229,7 @@ fn check_bundle(report: &mut Report, dir: &Path, plugin: &Plugin) {
     let Ok(info) = fs::metadata(&path) else {
         report.fail(
             format!("bundle {main_path} was not found"),
-            "run the build so it writes manifest.main",
+            "run the build so it writes the file that main names",
         );
         return;
     };
@@ -274,7 +303,7 @@ fn check_bundle(report: &mut Report, dir: &Path, plugin: &Plugin) {
                 "bundle id {:?} differs from manifest {:?}",
                 loaded.manifest.id, plugin.id
             ),
-            "import manifest.json in the plugin entry",
+            "import pitaya.json in the plugin entry",
         );
     }
     if loaded.manifest.version != plugin.version {
@@ -286,14 +315,14 @@ fn check_bundle(report: &mut Report, dir: &Path, plugin: &Plugin) {
             "rebuild after changing the version",
         );
     }
-    if dir.join("styles.css").exists() && !loaded.has_markdown_contributions {
+    if !plugin.styles.is_empty() && !loaded.has_markdown_contributions {
         report.fail(
-            "styles.css needs contributes.markdown",
-            "remove styles.css or add markdown contributions",
+            "styles needs contributes.markdown",
+            "remove styles or add markdown contributions",
         );
     }
     if report.count(crate::report::Level::Fail) == before {
-        report.pass("bundle loads and matches manifest.json");
+        report.pass("bundle loads and matches pitaya.json");
     }
 }
 
@@ -326,7 +355,7 @@ fn require(report: &mut Report, field: &str, value: &str) {
     if value.trim().is_empty() {
         report.fail(
             format!("{field} is missing"),
-            format!("add {field} to manifest.json"),
+            format!("add {field} to pitaya.json"),
         );
     }
 }

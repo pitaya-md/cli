@@ -26,7 +26,7 @@ impl Project {
             }
             Err(error) => {
                 return Err(ux::problem_with(
-                    "Could not read manifest.json",
+                    "Could not read pitaya.json",
                     "fix the JSON syntax",
                     error,
                 ));
@@ -48,7 +48,7 @@ impl Project {
         };
         if let Err(error) = loaded {
             return Err(ux::problem_with(
-                "Could not read manifest.json",
+                "Could not read pitaya.json",
                 "run pitaya check",
                 error,
             ));

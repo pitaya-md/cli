@@ -45,13 +45,13 @@ pub fn check(dir: &Path, item: &Template) -> Report {
         );
     }
     if item.name.trim().is_empty() {
-        report.fail("name is missing", "add name to manifest.json");
+        report.fail("name is missing", "add name to pitaya.json");
     }
     if !item.version.is_empty() && !rules::is_plain_semver(&item.version) {
         report.fail("version must be MAJOR.MINOR.PATCH", "use a plain version");
     }
     if item.kind != "note" && item.kind != "database" {
-        report.fail("kind must be note or database", "set kind in manifest.json");
+        report.fail("kind must be note or database", "set kind in pitaya.json");
     }
     if report.count(crate::report::Level::Fail) == before {
         report.pass(format!("{} ({})", item.name, item.kind));
@@ -60,7 +60,7 @@ pub fn check(dir: &Path, item: &Template) -> Report {
     match pack_bytes(dir, item) {
         Err(error) => report.fail(
             error.to_string(),
-            "fix the template files named in manifest.json",
+            "fix the template files named in pitaya.json",
         ),
         Ok(_) => report.pass("template packs into the share format"),
     }
@@ -79,7 +79,7 @@ pub fn release_assets(dir: &Path, item: &Template) -> anyhow::Result<Vec<File>> 
     let manifest_bytes = fs::read(manifest::path(dir))?;
     Ok(vec![
         File {
-            path: "manifest.json".to_owned(),
+            path: manifest::FILE_NAME.to_owned(),
             source: None,
             content: Some(manifest_bytes),
         },

@@ -120,6 +120,11 @@ fn id_pattern() -> &'static Regex {
     PATTERN.get_or_init(|| Regex::new(r"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$").expect("id pattern"))
 }
 
+pub fn is_github_user(value: &str) -> bool {
+    let is_allowed = |letter: char| letter.is_ascii_alphanumeric() || letter == '-';
+    value.len() <= 39 && value.chars().all(is_allowed) && !value.starts_with('-')
+}
+
 fn semver_pattern() -> &'static Regex {
     static PATTERN: OnceLock<Regex> = OnceLock::new();
     PATTERN.get_or_init(|| {

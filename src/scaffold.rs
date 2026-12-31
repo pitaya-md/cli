@@ -108,12 +108,12 @@ fn write_plugin(dir: &Path, opts: &Options) -> anyhow::Result<()> {
     let description = fallback(&opts.description, "Adds a sample command.");
     let mut files = BTreeMap::new();
     files.insert(
-        "manifest.json",
+        "pitaya.json",
         pretty(&json!({
             "id": opts.id,
             "name": opts.name,
             "version": "0.1.0",
-            "minAppVersion": "0.1.0",
+            "requires": "0.1.0",
             "author": opts.author,
             "description": description,
             "icon": "sparkles",
@@ -155,7 +155,7 @@ fn write_plugin(dir: &Path, opts: &Options) -> anyhow::Result<()> {
         "src/index.ts",
         format!(
             r#"import {{ definePlugin, type PluginManifest }} from "@pitaya.md/api"
-import manifest from "../manifest.json"
+import manifest from "../pitaya.json"
 
 export default definePlugin({{
 	manifest: manifest as PluginManifest,
@@ -220,7 +220,7 @@ fn write_theme(dir: &Path, opts: &Options) -> anyhow::Result<()> {
     };
     let mut files = BTreeMap::new();
     files.insert(
-        "manifest.json",
+        "pitaya.json",
         pretty(&json!({
             "id": opts.id,
             "name": opts.id,
@@ -228,7 +228,7 @@ fn write_theme(dir: &Path, opts: &Options) -> anyhow::Result<()> {
             "author": opts.author,
             "description": description,
             "version": "0.1.0",
-            "minAppVersion": "0.1.0",
+            "requires": "0.1.0",
             "colorschemes": { "light": "light.css", "dark": "dark.css" },
         }))?,
     );
@@ -275,7 +275,7 @@ fn write_template(dir: &Path, opts: &Options) -> anyhow::Result<()> {
     let description = fallback(&opts.description, "A note template for Pitaya.");
     let mut files = BTreeMap::new();
     files.insert(
-        "manifest.json",
+        "pitaya.json",
         pretty(&json!({
             "id": opts.id,
             "name": opts.name,

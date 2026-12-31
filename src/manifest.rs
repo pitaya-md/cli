@@ -8,7 +8,7 @@ use anyhow::{Context as _, bail};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-pub const FILE_NAME: &str = "manifest.json";
+pub const FILE_NAME: &str = "pitaya.json";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -53,17 +53,21 @@ pub struct Plugin {
     #[serde(default)]
     pub version: String,
     #[serde(default)]
-    pub min_app_version: String,
+    pub requires: String,
     #[serde(default)]
     pub author: String,
     #[serde(default)]
-    pub author_url: String,
+    pub website: String,
+    #[serde(default)]
+    pub publisher: String,
     #[serde(default)]
     pub description: String,
     #[serde(default)]
     pub icon: String,
     #[serde(default)]
     pub main: String,
+    #[serde(default)]
+    pub styles: String,
     #[serde(default)]
     pub permissions: Vec<String>,
     #[serde(default)]
@@ -84,7 +88,7 @@ pub struct Theme {
     #[serde(default)]
     pub version: String,
     #[serde(default)]
-    pub min_app_version: String,
+    pub requires: String,
     #[serde(default)]
     pub description: String,
     #[serde(default)]
@@ -159,27 +163,12 @@ pub fn read_template(dir: &Path) -> anyhow::Result<Template> {
     Ok(value)
 }
 
-pub fn release_plugin_manifest(dir: &Path) -> anyhow::Result<Vec<u8>> {
-    let mut raw = read_raw(dir)?;
-    let capabilities = raw
-        .remove("permissions")
-        .unwrap_or_else(|| Value::Array(Vec::new()));
-    raw.insert("capabilities".to_owned(), capabilities);
-    let mut content = pretty_map(&raw)?;
-    content.push('\n');
-    Ok(content.into_bytes())
-}
-
 pub fn pretty_json(value: &impl Serialize) -> anyhow::Result<String> {
     let mut buffer = Vec::new();
     let formatter = serde_json::ser::PrettyFormatter::with_indent(b"\t");
     let mut serializer = serde_json::Serializer::with_formatter(&mut buffer, formatter);
     value.serialize(&mut serializer)?;
     Ok(String::from_utf8(buffer)?)
-}
-
-fn pretty_map(raw: &Map<String, Value>) -> anyhow::Result<String> {
-    pretty_json(raw)
 }
 
 fn read_raw(dir: &Path) -> anyhow::Result<Map<String, Value>> {
@@ -190,13 +179,13 @@ fn read_into<T: for<'de> Deserialize<'de>>(dir: &Path) -> anyhow::Result<T> {
     let data = match fs::read(path(dir)) {
         Ok(data) => data,
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            bail!("manifest.json not found");
+            bail!("pitaya.json not found");
         }
         Err(error) => return Err(error.into()),
     };
-    serde_json::from_slice(&data).context("invalid manifest.json")
+    serde_json::from_slice(&data).context("invalid pitaya.json")
 }
 
 pub fn missing(error: &anyhow::Error) -> bool {
-    error.to_string() == "manifest.json not found"
+    error.to_string() == "pitaya.json not found"
 }

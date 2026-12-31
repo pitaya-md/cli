@@ -146,9 +146,28 @@ mod tests {
         .unwrap();
         let project = Project::load(&created).unwrap();
         let result = prepare(&project).unwrap();
-        for name in ["manifest.json", "light.css", "dark.css"] {
+        for name in ["pitaya.json", "light.css", "dark.css"] {
             assert!(result.assets_dir.join(name).is_file(), "missing {name}");
         }
+    }
+
+    #[test]
+    fn pack_plugin_keeps_what_the_app_reads() {
+        let dir = tempfile::tempdir().unwrap();
+        let write = |name: &str, text: &str| {
+            let path = dir.path().join(name);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
+        };
+        let source = r#"{"id": "hello", "main": "dist/index.js", "styles": "css/look.css",
+            "permissions": ["editor:write"]}"#;
+        write("pitaya.json", source);
+        write("dist/index.js", "");
+        write("css/look.css", "");
+        let result = prepare(&Project::load(dir.path()).unwrap()).unwrap();
+        let read = |name: &str| fs::read_to_string(result.assets_dir.join(name)).unwrap();
+        assert_eq!(read("pitaya.json"), source);
+        assert_eq!(read("look.css"), "");
     }
 
     #[test]

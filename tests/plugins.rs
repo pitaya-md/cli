@@ -83,7 +83,7 @@ fn create_check_and_pack_a_theme() {
     let checked = ok(&project, &["check"]);
     assert!(checked.contains("passed"), "{checked}");
     ok(&project, &["pack"]);
-    for name in ["manifest.json", "light.css", "dark.css"] {
+    for name in ["pitaya.json", "light.css", "dark.css"] {
         assert!(
             project
                 .join("dist/pitaya-build/assets")
@@ -191,7 +191,7 @@ fn dev_installs_and_cleans_a_theme_in_a_vault() {
         String::from_utf8_lossy(&install.stderr)
     );
     let installed = vault.path().join(".pitaya/themes/warm-notes");
-    assert!(installed.join("manifest.json").is_file());
+    assert!(installed.join("pitaya.json").is_file());
     assert!(installed.join(".pitaya-dev").is_file());
     let clean = Command::new(pitaya())
         .current_dir(&project)
