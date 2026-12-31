@@ -26,40 +26,47 @@ jobs:
       tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v5
-      - name: Choose the tag
+        with:
+          fetch-depth: 0
+      - name: Check the tag, its version, and its branch
         id: version
         env:
           INPUT: ${{ inputs.version }}
           NPM_ONLY: ${{ inputs.npm_only }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = push ]; then
-            echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [ "$GITHUB_REF" != refs/heads/main ]; then
-            echo "Run this workflow from main, not from $GITHUB_REF_NAME." >&2
-            exit 1
-          fi
-          version=${INPUT#v}
-          tags=$(git ls-remote --tags origin "refs/tags/v$version")
-          if [ "$NPM_ONLY" = true ]; then
-            if [ -z "$tags" ]; then
-              echo "The tag v$version does not exist." >&2
+            tag=$GITHUB_REF_NAME
+          else
+            if [ "$GITHUB_REF" != refs/heads/main ]; then
+              echo "Run this workflow from main, not from $GITHUB_REF_NAME." >&2
               exit 1
             fi
-            echo "tag=v$version" >> "$GITHUB_OUTPUT"
-            exit 0
+            tag=v${INPUT#v}
           fi
-          package=$(jq -r .version npm/package.json)
-          if [ "$version" != "$package" ]; then
-            echo "The version is $version, but npm/package.json says $package." >&2
+
+          commit=$(git rev-parse --verify --quiet "refs/tags/$tag^{commit}" || true)
+          if [ "$GITHUB_EVENT_NAME" = push ] || [ "$NPM_ONLY" = true ]; then
+            if [ -z "$commit" ]; then
+              echo "The tag $tag does not exist." >&2
+              exit 1
+            fi
+          elif [ -n "$commit" ]; then
+            echo "The tag $tag already exists." >&2
+            exit 1
+          else
+            commit=$GITHUB_SHA
+          fi
+
+          if ! git merge-base --is-ancestor "$commit" refs/remotes/origin/main; then
+            echo "The commit of $tag is not in main." >&2
             exit 1
           fi
-          if [ -n "$tags" ]; then
-            echo "The tag v$version already exists." >&2
+          package=$(git show "$commit:npm/package.json" | jq -r .version)
+          if [ "$tag" != "v$package" ]; then
+            echo "The tag is $tag, but npm/package.json says $package." >&2
             exit 1
           fi
-          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
   build:
     name: ${{ matrix.os }} ${{ matrix.arch }}

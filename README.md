@@ -145,6 +145,10 @@ pitaya dev --vault ~/Notes --once
 1. Set the new version in `npm/package.json` and merge it into `main`.
 2. Run the `Release` workflow from `main` with that version. It builds the six programs, creates the tag and the GitHub release, then publishes the npm package as `latest` and `test`. Pushing the tag `v<version>` by hand does the same.
 
+Before it builds anything, the workflow stops when the tag is not the version in `npm/package.json`, or when its commit is not in `main`.
+
+GitHub writes the release notes from the merged pull requests. `.github/release.yml` groups them by the label that each title gets, so a clear title is the changelog entry.
+
 If only the npm step is missing, run the workflow with `npm_only` and the version of the existing tag.
 
 The workflow publishes without a token. The npm package has a trusted publisher for `pitaya-md/cli` and `release.yml`, which must allow `npm publish` and `npm dist-tag`.
