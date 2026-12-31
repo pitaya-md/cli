@@ -138,7 +138,7 @@ pitaya dev --vault ~/Notes --once
 
 ## Registry
 
-`status` reads `cortex-md/registry` by default. Set `PITAYA_REGISTRY=owner/repo` to use another public registry.
+`status` reads `pitaya-md/registry` by default. Set `PITAYA_REGISTRY=owner/repo` to use another public registry.
 
 ## Releasing the CLI
 

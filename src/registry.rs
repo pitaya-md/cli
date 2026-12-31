@@ -2,7 +2,7 @@ use std::{collections::BTreeMap, env, time::Duration};
 
 use serde::{Deserialize, Serialize};
 
-const DEFAULT_REPO: &str = "cortex-md/registry";
+const DEFAULT_REPO: &str = "pitaya-md/registry";
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Entry {
