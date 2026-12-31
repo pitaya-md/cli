@@ -65,7 +65,7 @@ dependencies = [
 [[package]]
 name = "agent_tools"
 version = "0.1.0"
-source = "git+https://github.com/furqas/pitaya?rev=cd7505452abd1c41d8bddd58f98d9e68342e8930#cd7505452abd1c41d8bddd58f98d9e68342e8930"
+source = "git+https://github.com/pitaya-md/pitaya?rev=0920363280b79cbbb7cf460da55b5107bbf546a0#0920363280b79cbbb7cf460da55b5107bbf546a0"
 dependencies = [
  "memory",
  "parking_lot",
@@ -1562,7 +1562,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 [[package]]
 name = "markdown"
 version = "0.1.0"
-source = "git+https://github.com/furqas/pitaya?rev=cd7505452abd1c41d8bddd58f98d9e68342e8930#cd7505452abd1c41d8bddd58f98d9e68342e8930"
+source = "git+https://github.com/pitaya-md/pitaya?rev=0920363280b79cbbb7cf460da55b5107bbf546a0#0920363280b79cbbb7cf460da55b5107bbf546a0"
 dependencies = [
  "html-escape",
  "memchr",
@@ -1577,7 +1577,7 @@ dependencies = [
 [[package]]
 name = "mcp_server"
 version = "0.1.0"
-source = "git+https://github.com/furqas/pitaya?rev=cd7505452abd1c41d8bddd58f98d9e68342e8930#cd7505452abd1c41d8bddd58f98d9e68342e8930"
+source = "git+https://github.com/pitaya-md/pitaya?rev=0920363280b79cbbb7cf460da55b5107bbf546a0#0920363280b79cbbb7cf460da55b5107bbf546a0"
 dependencies = [
  "agent_tools",
  "log",
@@ -1604,7 +1604,7 @@ dependencies = [
 [[package]]
 name = "memory"
 version = "0.1.0"
-source = "git+https://github.com/furqas/pitaya?rev=cd7505452abd1c41d8bddd58f98d9e68342e8930#cd7505452abd1c41d8bddd58f98d9e68342e8930"
+source = "git+https://github.com/pitaya-md/pitaya?rev=0920363280b79cbbb7cf460da55b5107bbf546a0#0920363280b79cbbb7cf460da55b5107bbf546a0"
 dependencies = [
  "jiff",
  "log",
@@ -1624,13 +1624,14 @@ dependencies = [
 [[package]]
 name = "merge"
 version = "0.1.0"
-source = "git+https://github.com/furqas/pitaya?rev=cd7505452abd1c41d8bddd58f98d9e68342e8930#cd7505452abd1c41d8bddd58f98d9e68342e8930"
+source = "git+https://github.com/pitaya-md/pitaya?rev=0920363280b79cbbb7cf460da55b5107bbf546a0#0920363280b79cbbb7cf460da55b5107bbf546a0"
 dependencies = [
  "indexmap",
  "ryu-js",
  "serde",
  "serde_json",
  "thiserror",
+ "unicode-segmentation",
 ]
 
 [[package]]
@@ -1671,7 +1672,7 @@ dependencies = [
 [[package]]
 name = "notes_index"
 version = "0.1.0"
-source = "git+https://github.com/furqas/pitaya?rev=cd7505452abd1c41d8bddd58f98d9e68342e8930#cd7505452abd1c41d8bddd58f98d9e68342e8930"
+source = "git+https://github.com/pitaya-md/pitaya?rev=0920363280b79cbbb7cf460da55b5107bbf546a0#0920363280b79cbbb7cf460da55b5107bbf546a0"
 dependencies = [
  "imbl",
  "log",
@@ -2060,7 +2061,7 @@ dependencies = [
 [[package]]
 name = "properties"
 version = "0.1.0"
-source = "git+https://github.com/furqas/pitaya?rev=cd7505452abd1c41d8bddd58f98d9e68342e8930#cd7505452abd1c41d8bddd58f98d9e68342e8930"
+source = "git+https://github.com/pitaya-md/pitaya?rev=0920363280b79cbbb7cf460da55b5107bbf546a0#0920363280b79cbbb7cf460da55b5107bbf546a0"
 dependencies = [
  "icu_collator",
  "icu_locale_core",
@@ -2400,7 +2401,7 @@ checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 [[package]]
 name = "search"
 version = "0.1.0"
-source = "git+https://github.com/furqas/pitaya?rev=cd7505452abd1c41d8bddd58f98d9e68342e8930#cd7505452abd1c41d8bddd58f98d9e68342e8930"
+source = "git+https://github.com/pitaya-md/pitaya?rev=0920363280b79cbbb7cf460da55b5107bbf546a0#0920363280b79cbbb7cf460da55b5107bbf546a0"
 dependencies = [
  "nucleo-matcher",
  "rustc-hash",
@@ -2433,7 +2434,7 @@ dependencies = [
 [[package]]
 name = "secrets"
 version = "0.1.0"
-source = "git+https://github.com/furqas/pitaya?rev=cd7505452abd1c41d8bddd58f98d9e68342e8930#cd7505452abd1c41d8bddd58f98d9e68342e8930"
+source = "git+https://github.com/pitaya-md/pitaya?rev=0920363280b79cbbb7cf460da55b5107bbf546a0#0920363280b79cbbb7cf460da55b5107bbf546a0"
 dependencies = [
  "keyring",
  "parking_lot",
@@ -2695,7 +2696,7 @@ dependencies = [
 [[package]]
 name = "sync"
 version = "0.1.0"
-source = "git+https://github.com/furqas/pitaya?rev=cd7505452abd1c41d8bddd58f98d9e68342e8930#cd7505452abd1c41d8bddd58f98d9e68342e8930"
+source = "git+https://github.com/pitaya-md/pitaya?rev=0920363280b79cbbb7cf460da55b5107bbf546a0#0920363280b79cbbb7cf460da55b5107bbf546a0"
 dependencies = [
  "aes-gcm",
  "argon2",
@@ -2718,7 +2719,7 @@ dependencies = [
 [[package]]
 name = "sync_client"
 version = "0.1.0"
-source = "git+https://github.com/furqas/pitaya?rev=cd7505452abd1c41d8bddd58f98d9e68342e8930#cd7505452abd1c41d8bddd58f98d9e68342e8930"
+source = "git+https://github.com/pitaya-md/pitaya?rev=0920363280b79cbbb7cf460da55b5107bbf546a0#0920363280b79cbbb7cf460da55b5107bbf546a0"
 dependencies = [
  "base64ct",
  "flate2",
@@ -2744,7 +2745,7 @@ dependencies = [
 [[package]]
 name = "sync_engine"
 version = "0.1.0"
-source = "git+https://github.com/furqas/pitaya?rev=cd7505452abd1c41d8bddd58f98d9e68342e8930#cd7505452abd1c41d8bddd58f98d9e68342e8930"
+source = "git+https://github.com/pitaya-md/pitaya?rev=0920363280b79cbbb7cf460da55b5107bbf546a0#0920363280b79cbbb7cf460da55b5107bbf546a0"
 dependencies = [
  "async-channel",
  "indexmap",
@@ -2766,7 +2767,7 @@ dependencies = [
 [[package]]
 name = "sync_test_server"
 version = "0.1.0"
-source = "git+https://github.com/furqas/pitaya?rev=cd7505452abd1c41d8bddd58f98d9e68342e8930#cd7505452abd1c41d8bddd58f98d9e68342e8930"
+source = "git+https://github.com/pitaya-md/pitaya?rev=0920363280b79cbbb7cf460da55b5107bbf546a0#0920363280b79cbbb7cf460da55b5107bbf546a0"
 dependencies = [
  "base64ct",
  "indexmap",
@@ -3088,7 +3089,7 @@ dependencies = [
 [[package]]
 name = "vault"
 version = "0.1.0"
-source = "git+https://github.com/furqas/pitaya?rev=cd7505452abd1c41d8bddd58f98d9e68342e8930#cd7505452abd1c41d8bddd58f98d9e68342e8930"
+source = "git+https://github.com/pitaya-md/pitaya?rev=0920363280b79cbbb7cf460da55b5107bbf546a0#0920363280b79cbbb7cf460da55b5107bbf546a0"
 dependencies = [
  "async-channel",
  "blake3",
