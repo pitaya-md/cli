@@ -178,29 +178,16 @@ export default definePlugin({{
     files.insert(
         "README.md",
         format!(
-            "# {}\n\n{description}\n\n```sh\npitaya dev --vault ~/Notes\npitaya check\npitaya pack\n```\n",
+            "# {}\n\n{description}\n\n```sh\npitaya dev --vault ~/Notes\npitaya check\npitaya publish\n```\n",
             opts.name
         ),
     );
     files.insert(".gitignore", "node_modules\ndist\n".to_owned());
+    files.insert(".github/workflows/check.yml", check_workflow(Kind::Plugin));
     files.insert(
-        ".github/workflows/check.yml",
-        r#"name: Check
-on:
-  push:
-  pull_request:
-jobs:
-  check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: oven-sh/setup-bun@v2
-      - run: bun install
-      - run: pitaya check --strict
-"#
-        .to_owned(),
+        ".github/workflows/release.yml",
+        release_workflow(Kind::Plugin),
     );
-    files.insert(".github/workflows/release.yml", release_workflow("plugin"));
     write_files(dir, files)
 }
 
@@ -247,27 +234,16 @@ fn write_theme(dir: &Path, opts: &Options) -> anyhow::Result<()> {
     files.insert(
         "README.md",
         format!(
-            "# {}\n\n{description}\n\n```sh\npitaya dev --vault ~/Notes\npitaya check\npitaya pack\n```\n",
+            "# {}\n\n{description}\n\n```sh\npitaya dev --vault ~/Notes\npitaya check\npitaya publish\n```\n",
             opts.name
         ),
     );
     files.insert(".gitignore", "dist\n".to_owned());
+    files.insert(".github/workflows/check.yml", check_workflow(Kind::Theme));
     files.insert(
-        ".github/workflows/check.yml",
-        r#"name: Check
-on:
-  push:
-  pull_request:
-jobs:
-  check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - run: pitaya check --strict
-"#
-        .to_owned(),
+        ".github/workflows/release.yml",
+        release_workflow(Kind::Theme),
     );
-    files.insert(".github/workflows/release.yml", release_workflow("theme"));
     write_files(dir, files)
 }
 
@@ -292,38 +268,71 @@ fn write_template(dir: &Path, opts: &Options) -> anyhow::Result<()> {
     files.insert(
         "README.md",
         format!(
-            "# {}\n\n{description}\n\n```sh\npitaya check\npitaya pack\npitaya dev --vault ~/Notes\n```\n",
+            "# {}\n\n{description}\n\n```sh\npitaya dev --vault ~/Notes --once\npitaya check\npitaya publish\n```\n",
             opts.name
         ),
     );
     files.insert(".gitignore", "dist\n".to_owned());
+    files.insert(
+        ".github/workflows/check.yml",
+        check_workflow(Kind::Template),
+    );
+    files.insert(
+        ".github/workflows/release.yml",
+        release_workflow(Kind::Template),
+    );
     write_files(dir, files)
 }
 
-fn release_workflow(kind: &str) -> String {
-    let install = if kind == "plugin" {
-        "      - uses: oven-sh/setup-bun@v2\n      - run: bun install\n"
-    } else {
-        ""
+fn setup_steps(kind: Kind) -> String {
+    let dependencies = match kind {
+        Kind::Plugin => {
+            "      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0\n      - run: bun install\n"
+        }
+        Kind::Theme | Kind::Template => "",
     };
+    format!(
+        "      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0\n{dependencies}      - run: npm install --global @pitaya.md/cli\n"
+    )
+}
+
+fn check_workflow(kind: Kind) -> String {
+    let setup = setup_steps(kind);
+    format!(
+        r#"name: Check
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+{setup}      - run: pitaya check --strict
+"#
+    )
+}
+
+fn release_workflow(kind: Kind) -> String {
+    let setup = setup_steps(kind);
     format!(
         r#"name: Release
 on:
   push:
-    tags:
-      - "v*"
+    tags: ["v*"]
 permissions:
   contents: write
 jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-{install}      - run: pitaya check --strict
+{setup}      - run: pitaya check --strict
       - run: pitaya pack
-      - uses: softprops/action-gh-release@v2
-        with:
-          files: dist/pitaya-build/assets/*
+      - run: gh release create "$GITHUB_REF_NAME" dist/pitaya-build/assets/* --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{{{ github.token }}}}
 "#
     )
 }

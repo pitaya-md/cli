@@ -38,6 +38,7 @@ Plugins, themes, and templates:
   pitaya check [directory] [--strict] [--json] [--skip-build]
   pitaya pack [directory]
   pitaya dev [directory] [--vault <folder>] [--once] [--clean]
+  pitaya publish [patch|minor|major|<version>] [--dir <folder>] [--yes]
   pitaya status [directory] [--json]
   pitaya version
 

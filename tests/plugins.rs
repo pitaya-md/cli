@@ -2,8 +2,11 @@
 
 use std::{
     fs,
+    io::{BufRead as _, BufReader, Write as _},
+    net::TcpListener,
     path::{Path, PathBuf},
     process::Command,
+    thread,
 };
 
 use tempfile::TempDir;
@@ -221,4 +224,154 @@ fn create_without_a_kind_fails_when_there_is_no_terminal() {
         String::from_utf8_lossy(&output.stderr)
     );
     assert!(error.contains("kind and a name"), "{error}");
+}
+
+#[cfg(unix)]
+/// Answers as GitHub does: the lists of the Marketplace, and a release that is ready.
+fn github(items: &'static str, blocks: &'static str) -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    thread::spawn(move || {
+        for stream in listener.incoming() {
+            let mut stream = stream.unwrap();
+            let mut lines = BufReader::new(stream.try_clone().unwrap()).lines();
+            let request = lines.next().unwrap().unwrap();
+            while lines.next().is_some_and(|line| !line.unwrap().is_empty()) {}
+            let body = if request.contains("catalog.json") {
+                format!(r#"{{"format":1,"items":[{items}]}}"#)
+            } else {
+                format!(r#"{{"format":1,"blocks":[{blocks}]}}"#)
+            };
+            let length = body.len();
+            let head = format!("HTTP/1.1 200 OK\r\nContent-Length: {length}\r\nConnection: close");
+            let body = if request.starts_with("HEAD") {
+                ""
+            } else {
+                &body
+            };
+            write!(stream, "{head}\r\n\r\n{body}").unwrap();
+        }
+    });
+    address
+}
+
+#[cfg(unix)]
+fn git(dir: &Path, args: &[&str]) -> String {
+    let output = Command::new("git")
+        .current_dir(dir)
+        .args(["-c", "user.name=Ada", "-c", "user.email=ada@example.com"])
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "git {args:?}: {output:?}");
+    String::from_utf8(output.stdout).unwrap().trim().to_owned()
+}
+
+#[cfg(unix)]
+#[test]
+fn publish_pushes_the_version_with_its_tag_or_changes_nothing() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let dir = tempfile::tempdir().unwrap();
+    let words = "create Warm --theme --id warm --author Ada --dir warm --no-git";
+    ok(dir.path(), &words.split(' ').collect::<Vec<_>>());
+    let project = dir.path().join("warm");
+    let remote = dir.path().join("remote.git");
+    git(dir.path(), &["init", "--quiet", "--bare", "remote.git"]);
+    git(&project, &["init", "--quiet", "--initial-branch", "main"]);
+    let home = "https://github.com/ada/warm";
+    let instead = format!("url.{}.insteadOf", remote.display());
+    git(&project, &["config", &instead, home]);
+    git(&project, &["config", "user.name", "Ada"]);
+    git(&project, &["config", "user.email", "ada@example.com"]);
+    git(&project, &["remote", "add", "origin", home]);
+    git(&project, &["add", "."]);
+    git(&project, &["commit", "--quiet", "--message", "Start"]);
+
+    let tools = tempfile::tempdir().unwrap();
+    let empty = github("", "");
+    let publish_at = |host: &str, args: &[&str]| {
+        let path = std::env::var_os("PATH").unwrap();
+        let program = std::env::split_paths(&path)
+            .map(|folder| folder.join("git"))
+            .find(|file| file.is_file())
+            .unwrap();
+        let link = tools.path().join("git");
+        if !link.exists() {
+            std::os::unix::fs::symlink(program, &link).unwrap();
+        }
+        let output = Command::new(pitaya())
+            .current_dir(&project)
+            .env("CI", "1")
+            .env("PITAYA_NO_COLOR", "1")
+            .env("PITAYA_TEST_HOST", host)
+            .env("PATH", tools.path())
+            .arg("publish")
+            .args(args)
+            .output()
+            .unwrap();
+        let text = [output.stdout, output.stderr].concat();
+        (output.status.success(), String::from_utf8(text).unwrap())
+    };
+
+    let publish = |args: &[&str]| publish_at(&empty, args);
+
+    let (is_done, text) = publish(&["minor"]);
+    assert!(!is_done && text.contains("--yes"), "{text}");
+    assert_eq!(git(&project, &["status", "--porcelain"]), "");
+    assert_eq!(git(&remote, &["tag"]), "");
+
+    let (is_done, text) = publish(&["--yes"]);
+    assert!(is_done, "{text}");
+    assert!(
+        text.contains("title=Publish+warm+0.1.0&repository=ada%2Fwarm"),
+        "{text}"
+    );
+
+    let other = github(
+        r#"{"id":"warm","name":"Warm","repository":"eve/warm","version":"1.0.0","downloads":0,"available":true}"#,
+        "",
+    );
+    let (is_done, text) = publish_at(&other, &["minor", "--yes"]);
+    assert!(
+        !is_done && text.contains("eve/warm") && text.contains("ada/warm"),
+        "{text}"
+    );
+    assert_eq!(git(&remote, &["tag"]), "v0.1.0");
+
+    let gh = tools.path().join("gh");
+    let log = tools.path().join("asked");
+    let open = r#"[{"title":"Publish warm-notes 1.0.0","url":"notes"},{"title":"Publish warm 0.1.0","url":"mine"}]"#;
+    let script = format!(
+        "#!/bin/sh\necho \"$@\" >> '{}'\n[ \"$2\" = list ] && echo '{open}'\nexit 0\n",
+        log.display()
+    );
+    fs::write(&gh, script).unwrap();
+    fs::set_permissions(&gh, fs::Permissions::from_mode(0o755)).unwrap();
+    let (is_done, text) = publish(&["minor", "--yes"]);
+    assert!(is_done && text.contains("Asked"), "{text}");
+    let asked = fs::read_to_string(log).unwrap();
+    assert!(
+        asked.contains("issue edit mine --title Publish warm 0.2.0"),
+        "{asked}"
+    );
+    assert!(!asked.contains("create"), "{asked}");
+    assert_eq!(git(&remote, &["tag"]), "v0.1.0\nv0.2.0");
+    let released = git(&remote, &["show", "main:pitaya.json"]);
+    assert!(released.contains(r#""version": "0.2.0""#), "{released}");
+    assert_eq!(
+        git(&remote, &["rev-parse", "main"]),
+        git(&remote, &["rev-parse", "v0.2.0"])
+    );
+
+    let blocked = github(
+        "",
+        r#"{"id":"warm","reason":"It hides text.","versions":["0.2.1"]}"#,
+    );
+    let (_, text) = publish_at(&blocked, &["patch"]);
+    assert!(text.contains("It hides text."), "{text}");
+
+    fs::write(project.join("light.css"), "").unwrap();
+    let (is_done, text) = publish(&["patch", "--yes"]);
+    assert!(!is_done && text.contains("not committed"), "{text}");
 }

@@ -4,7 +4,7 @@ The `pitaya` command. It talks to the memory of a vault, and it creates, checks,
 
 The command is AGPL-3.0-or-later, because it links the engine of the app.
 
-The CLI stays on your machine. It does not log in to GitHub, commit, tag, or open registry pull requests. Publish a release with the tools you already use; attach the files from `pitaya pack`.
+Only `pitaya publish` commits, tags, and pushes, and it asks first. It uses the git and the GitHub CLI that you already have, and never sees your password or token.
 
 ## Install
 
@@ -96,7 +96,8 @@ Known limit: the line of the access does not say whether the vault is private. A
 | `pitaya dev` | Builds if needed, copies into a vault, and rebuilds on change. `--once` installs and exits. `--clean` removes only the copy this command installed. |
 | `pitaya check` | Runs the Marketplace checks. `--strict` fails on warnings. `--json` prints the report. |
 | `pitaya pack` | Writes release assets to `dist/pitaya-build/assets`. |
-| `pitaya status` | Reads the public registry listing, votes, downloads, and blocks. |
+| `pitaya publish [version]` | Releases the project on GitHub and asks for a place in the Marketplace. |
+| `pitaya status` | Shows the version, the downloads, and the blocks in the Marketplace. |
 | `pitaya version` | Prints the CLI version. |
 
 `dev` remembers the last vault. You can also pass `--vault` or set `PITAYA_VAULT`.
@@ -136,9 +137,18 @@ pitaya dev --vault ~/Notes --once
 
 `pack` writes the share bundle Pitaya reads (`format`, `kind`, `files`). `dev` adds a note template to `<vault>/.pitaya/templates`.
 
-## Registry
+## Publishing
 
-`status` reads `cortex-md/registry` by default. Set `PITAYA_REGISTRY=owner/repo` to use another public registry.
+```sh
+pitaya publish          # the version in pitaya.json, the first time
+pitaya publish minor    # later: patch, minor, major, or a version
+```
+
+`publish` needs a public repository on GitHub, all changes committed, and the `release.yml` workflow that `create` wrote. It runs the checks, asks, writes the version, and pushes it with its tag. The workflow makes the release.
+
+The first time, it then opens a request in [pitaya-md/marketplace](https://github.com/pitaya-md/marketplace) with the GitHub CLI, or shows the address of a form that is already filled in. Later versions need no request: the Marketplace finds them within the hour. If the request was refused, fix the project and publish the next version: the same request gets a second look. If something stops halfway, run `pitaya publish` again and it goes on.
+
+`status` and `publish` read `pitaya-md/marketplace`. Set `PITAYA_MARKETPLACE=owner/repo` to use another one.
 
 ## Releasing the CLI
 
