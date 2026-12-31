@@ -309,11 +309,33 @@ fn publish_command(args: &[String]) -> anyhow::Result<()> {
     let listing = marketplace::lookup(project.id()).map_err(|error| {
         ux::problem_with("Could not read the Marketplace", "check the network", error)
     })?;
+    if let Some(item) = &listing.item
+        && !item.repository.eq_ignore_ascii_case(&origin.repository)
+    {
+        return Err(ux::problem(
+            format!(
+                "The id {} belongs to {} in the Marketplace, and this is {}",
+                item.id, item.repository, origin.repository
+            ),
+            "choose another id in pitaya.json",
+        ));
+    }
 
     let version = match words.first() {
         Some(wish) => publish::next_version(project.version(), wish)?,
         None => project.version().to_owned(),
     };
+    let blocked = listing
+        .blocked
+        .as_ref()
+        .filter(|block| block.covers(&version));
+    if let Some(blocked) = blocked {
+        ux::warn(format!(
+            "The Marketplace blocks {} {version}: {}",
+            project.name(),
+            blocked.reason
+        ));
+    }
     let is_released = origin.has_tag(&project.dir, &version)?;
     if is_released {
         let is_listed = listing
@@ -335,14 +357,22 @@ fn publish_command(args: &[String]) -> anyhow::Result<()> {
     ));
     origin.wait_for_release(&version)?;
     ux::success(format!("Released {} {version}", project.name()));
+    if blocked.is_some() {
+        ux::info("It stays out of the Marketplace while the block is there.");
+        return Ok(());
+    }
     if listing.listed {
         ux::info("The Marketplace finds it by itself within the hour.");
         return Ok(());
     }
-    match origin.ask_for_listing(project.id()) {
+    match origin.ask_for_listing(project.id(), &version) {
         Request::Made(address) => {
             ux::success("Asked for a place in the Marketplace");
             ux::next(&address, "the answer comes here");
+        }
+        Request::Open(address) => {
+            ux::info("The request is open. If you fixed something, edit it to have it looked at.");
+            ux::next(&address, "");
         }
         Request::Form(address) => {
             ux::info("One step is left: open this page, and send the form.");

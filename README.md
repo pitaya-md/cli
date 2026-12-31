@@ -146,7 +146,7 @@ pitaya publish minor    # later: patch, minor, major, or a version
 
 `publish` needs a public repository on GitHub, all changes committed, and the `release.yml` workflow that `create` wrote. It runs the checks, asks, writes the version, and pushes it with its tag. The workflow makes the release.
 
-The first time, it then opens a request in [pitaya-md/marketplace](https://github.com/pitaya-md/marketplace) with the GitHub CLI, or shows the address of a form that is already filled in. Later versions need no request: the Marketplace finds them within the hour. If something stops halfway, run `pitaya publish` again and it goes on.
+The first time, it then opens a request in [pitaya-md/marketplace](https://github.com/pitaya-md/marketplace) with the GitHub CLI, or shows the address of a form that is already filled in. Later versions need no request: the Marketplace finds them within the hour. If the request was refused, fix the project and publish the next version: the same request gets a second look. If something stops halfway, run `pitaya publish` again and it goes on.
 
 `status` and `publish` read `pitaya-md/marketplace`. Set `PITAYA_MARKETPLACE=owner/repo` to use another one.
 

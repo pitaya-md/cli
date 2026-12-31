@@ -228,7 +228,7 @@ fn create_without_a_kind_fails_when_there_is_no_terminal() {
 
 #[cfg(unix)]
 /// Answers as GitHub does: the lists of the Marketplace, and a release that is ready.
-fn github() -> String {
+fn github(items: &'static str, blocks: &'static str) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = format!("http://{}", listener.local_addr().unwrap());
     thread::spawn(move || {
@@ -238,16 +238,16 @@ fn github() -> String {
             let request = lines.next().unwrap().unwrap();
             while lines.next().is_some_and(|line| !line.unwrap().is_empty()) {}
             let body = if request.contains("catalog.json") {
-                r#"{"format":1,"items":[]}"#
+                format!(r#"{{"format":1,"items":[{items}]}}"#)
             } else {
-                r#"{"format":1,"blocks":[]}"#
+                format!(r#"{{"format":1,"blocks":[{blocks}]}}"#)
             };
             let length = body.len();
             let head = format!("HTTP/1.1 200 OK\r\nContent-Length: {length}\r\nConnection: close");
             let body = if request.starts_with("HEAD") {
                 ""
             } else {
-                body
+                &body
             };
             write!(stream, "{head}\r\n\r\n{body}").unwrap();
         }
@@ -270,6 +270,8 @@ fn git(dir: &Path, args: &[&str]) -> String {
 #[cfg(unix)]
 #[test]
 fn publish_pushes_the_version_with_its_tag_or_changes_nothing() {
+    use std::os::unix::fs::PermissionsExt as _;
+
     let dir = tempfile::tempdir().unwrap();
     let words = "create Warm --theme --id warm --author Ada --dir warm --no-git";
     ok(dir.path(), &words.split(' ').collect::<Vec<_>>());
@@ -287,8 +289,8 @@ fn publish_pushes_the_version_with_its_tag_or_changes_nothing() {
     git(&project, &["commit", "--quiet", "--message", "Start"]);
 
     let tools = tempfile::tempdir().unwrap();
-    let host = github();
-    let publish = |args: &[&str]| {
+    let empty = github("", "");
+    let publish_at = |host: &str, args: &[&str]| {
         let path = std::env::var_os("PATH").unwrap();
         let program = std::env::split_paths(&path)
             .map(|folder| folder.join("git"))
@@ -302,7 +304,7 @@ fn publish_pushes_the_version_with_its_tag_or_changes_nothing() {
             .current_dir(&project)
             .env("CI", "1")
             .env("PITAYA_NO_COLOR", "1")
-            .env("PITAYA_TEST_HOST", &host)
+            .env("PITAYA_TEST_HOST", host)
             .env("PATH", tools.path())
             .arg("publish")
             .args(args)
@@ -312,6 +314,8 @@ fn publish_pushes_the_version_with_its_tag_or_changes_nothing() {
         (output.status.success(), String::from_utf8(text).unwrap())
     };
 
+    let publish = |args: &[&str]| publish_at(&empty, args);
+
     let (is_done, text) = publish(&["minor"]);
     assert!(!is_done && text.contains("--yes"), "{text}");
     assert_eq!(git(&project, &["status", "--porcelain"]), "");
@@ -320,11 +324,38 @@ fn publish_pushes_the_version_with_its_tag_or_changes_nothing() {
     let (is_done, text) = publish(&["--yes"]);
     assert!(is_done, "{text}");
     assert!(
-        text.contains("title=Publish+warm&repository=ada%2Fwarm"),
+        text.contains("title=Publish+warm+0.1.0&repository=ada%2Fwarm"),
         "{text}"
     );
+
+    let other = github(
+        r#"{"id":"warm","name":"Warm","repository":"eve/warm","version":"1.0.0","downloads":0,"available":true}"#,
+        "",
+    );
+    let (is_done, text) = publish_at(&other, &["minor", "--yes"]);
+    assert!(
+        !is_done && text.contains("eve/warm") && text.contains("ada/warm"),
+        "{text}"
+    );
+    assert_eq!(git(&remote, &["tag"]), "v0.1.0");
+
+    let gh = tools.path().join("gh");
+    let log = tools.path().join("asked");
+    let open = r#"[{"title":"Publish warm-notes 1.0.0","url":"notes"},{"title":"Publish warm 0.1.0","url":"mine"}]"#;
+    let script = format!(
+        "#!/bin/sh\necho \"$@\" >> '{}'\n[ \"$2\" = list ] && echo '{open}'\nexit 0\n",
+        log.display()
+    );
+    fs::write(&gh, script).unwrap();
+    fs::set_permissions(&gh, fs::Permissions::from_mode(0o755)).unwrap();
     let (is_done, text) = publish(&["minor", "--yes"]);
-    assert!(is_done, "{text}");
+    assert!(is_done && text.contains("Asked"), "{text}");
+    let asked = fs::read_to_string(log).unwrap();
+    assert!(
+        asked.contains("issue edit mine --title Publish warm 0.2.0"),
+        "{asked}"
+    );
+    assert!(!asked.contains("create"), "{asked}");
     assert_eq!(git(&remote, &["tag"]), "v0.1.0\nv0.2.0");
     let released = git(&remote, &["show", "main:pitaya.json"]);
     assert!(released.contains(r#""version": "0.2.0""#), "{released}");
@@ -332,6 +363,13 @@ fn publish_pushes_the_version_with_its_tag_or_changes_nothing() {
         git(&remote, &["rev-parse", "main"]),
         git(&remote, &["rev-parse", "v0.2.0"])
     );
+
+    let blocked = github(
+        "",
+        r#"{"id":"warm","reason":"It hides text.","versions":["0.2.1"]}"#,
+    );
+    let (_, text) = publish_at(&blocked, &["patch"]);
+    assert!(text.contains("It hides text."), "{text}");
 
     fs::write(project.join("light.css"), "").unwrap();
     let (is_done, text) = publish(&["patch", "--yes"]);

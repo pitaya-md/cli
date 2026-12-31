@@ -9,6 +9,7 @@ use std::{
 };
 
 use anyhow::Context as _;
+use serde::Deserialize;
 use url::Url;
 
 use crate::{manifest, marketplace, plugin, project::Project, rules, ux};
@@ -106,11 +107,11 @@ impl Origin {
     }
 
     /// Asks for a listing with the GitHub CLI, or gives the address of a form that is filled in.
-    pub fn ask_for_listing(&self, id: &str) -> Request {
+    /// The Marketplace looks at an open request again when its title changes.
+    pub fn ask_for_listing(&self, id: &str, version: &str) -> Request {
         let home = marketplace::home();
-        let title = format!("Publish {id}");
-        let search = format!("\"{title}\" in:title");
-        let known = gh(&[
+        let title = format!("Publish {id} {version}");
+        let open = gh(&[
             "issue",
             "list",
             "--repo",
@@ -119,15 +120,18 @@ impl Origin {
             "@me",
             "--state",
             "open",
-            "--search",
-            &search,
+            "--limit",
+            "100",
             "--json",
-            "url",
-            "--jq",
-            ".[0].url // \"\"",
+            "title,url",
         ]);
-        if let Some(known) = known.filter(|address| !address.is_empty()) {
-            return Request::Made(known);
+        if let Some(known) = open.and_then(|open| request_of(id, &open)) {
+            let is_changed = known.title != title
+                && gh(&["issue", "edit", &known.url, "--title", &title]).is_some();
+            return match is_changed {
+                true => Request::Made(known.url),
+                false => Request::Open(known.url),
+            };
         }
         let body = format!("### Repository\n\n{}\n", self.repository);
         let made = gh(&[
@@ -142,7 +146,24 @@ impl Origin {
 
 pub enum Request {
     Made(String),
+    /// It was there already, and nothing makes the Marketplace look again.
+    Open(String),
     Form(String),
+}
+
+#[derive(Deserialize)]
+struct Issue {
+    title: String,
+    url: String,
+}
+
+/// The request for `id` in what `gh issue list` prints, whatever its version.
+fn request_of(id: &str, open: &str) -> Option<Issue> {
+    let issues: Vec<Issue> = serde_json::from_str(open).ok()?;
+    issues.into_iter().find(|issue| {
+        let mut words = issue.title.split_whitespace();
+        words.next() == Some("Publish") && words.next() == Some(id)
+    })
 }
 
 fn form_address(home: &str, title: &str, repository: &str) -> String {

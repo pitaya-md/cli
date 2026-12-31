@@ -32,6 +32,13 @@ pub struct Status {
     pub blocked: Option<Block>,
 }
 
+impl Block {
+    pub fn covers(&self, version: &str) -> bool {
+        let is_named = |versions: &Vec<String>| versions.iter().any(|each| each == version);
+        self.versions.as_ref().is_none_or(is_named)
+    }
+}
+
 /// The repository that has the list and takes the requests.
 pub fn home() -> String {
     let home = env::var("PITAYA_MARKETPLACE").unwrap_or_default();
