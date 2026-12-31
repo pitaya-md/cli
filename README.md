@@ -25,7 +25,7 @@ The script detects the system, downloads the matching archive from the latest Gi
 npm, which a cloud agent can already reach:
 
 ```sh
-npm install -g @pitaya.md/cli@test
+npm install -g @pitaya.md/cli
 ```
 
 ## Uninstall
@@ -42,9 +42,9 @@ Windows PowerShell:
 irm https://github.com/pitaya-md/cli/releases/latest/download/uninstall.ps1 | iex
 ```
 
-The script removes `pitaya` from `~/.local/bin`, or from `PITAYA_INSTALL_DIR` when that folder was used to install. Vaults and CLI config stay where they are. Until the next release, run `sh uninstall.sh` or `.\uninstall.ps1` from this repository.
+The script removes `pitaya` from `~/.local/bin`, or from `PITAYA_INSTALL_DIR` when that folder was used to install. Vaults and CLI config stay where they are.
 
-From this repository:
+## Build from source
 
 ```sh
 cargo build --release
