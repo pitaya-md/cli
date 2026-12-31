@@ -113,7 +113,7 @@ pitaya pack
 
 The bundle is CommonJS. `@pitaya.md/api`, `@codemirror/state`, and `@codemirror/view` may stay external.
 
-The scaffold vendors a local `@pitaya.md/api` so `create`, `check`, and `pack` work before that package is on npm. Point `package.json` at the published package when you use the full API.
+The scaffold brings its own copy of `@pitaya.md/api`, so `create`, `check`, and `pack` work before that package is on npm. The copy in `vendor/pitaya-api` is version 0.1.0 of the package, built from [pitaya-md/pitaya](https://github.com/pitaya-md/pitaya/tree/main/packages/plugin-api).
 
 ## Themes
 
