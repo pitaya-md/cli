@@ -4,15 +4,17 @@ use anyhow::bail;
 
 use crate::{
     manifest::Kind,
-    pack, plugin,
+    marketplace, pack, plugin,
     project::Project,
-    registry,
+    publish::{self, Origin, Request, Versioned},
     report::Report,
     scaffold::{self, Options},
     template, theme, ux,
 };
 
-const COMMANDS: &[&str] = &["create", "check", "pack", "dev", "status", "version"];
+const COMMANDS: &[&str] = &[
+    "create", "check", "pack", "dev", "publish", "status", "version",
+];
 
 pub fn is_command(name: &str) -> bool {
     COMMANDS.contains(&name)
@@ -25,6 +27,7 @@ pub fn run(command: &str, arguments: impl Iterator<Item = OsString>) -> anyhow::
         "check" => check(&args),
         "pack" => pack_command(&args),
         "dev" => dev(&args),
+        "publish" => publish_command(&args),
         "status" => status(&args),
         "version" => {
             println!("pitaya {}", env!("PITAYA_CLI_VERSION"));
@@ -112,7 +115,10 @@ fn create(args: &[String]) -> anyhow::Result<()> {
     ux::success(format!("Created {} in {}", opts.kind, dir.display()));
     ux::next(&format!("cd {}", dir.display()), "");
     ux::next("pitaya check", "run the Marketplace checks");
-    ux::next("pitaya pack", "write the release assets");
+    ux::next(
+        "pitaya publish",
+        "release it and ask for a place in the Marketplace",
+    );
     Ok(())
 }
 
@@ -182,10 +188,7 @@ fn pack_command(args: &[String]) -> anyhow::Result<()> {
     for asset in &built.manifest.assets {
         ux::info(format!("  {}", asset.name));
     }
-    ux::next(
-        "publish the files in dist/pitaya-build/assets",
-        "attach them to a GitHub release",
-    );
+    ux::next("pitaya publish", "make a release with these files");
     Ok(())
 }
 
@@ -254,51 +257,146 @@ fn status(args: &[String]) -> anyhow::Result<()> {
         }
     })?;
     let project = Project::load(&dir)?;
-    if project.kind == Kind::Template {
-        ux::info(
-            "Templates are listed by the sync server of the vault, not by the plugin and theme registry.",
-        );
-        ux::next("pitaya pack", "write the shareable template bundle");
-        return Ok(());
-    }
-    let status = registry::lookup(project.kind.as_str(), project.id()).map_err(|error| {
-        ux::problem_with(
-            "Could not read the Marketplace registry",
-            "check the network and PITAYA_REGISTRY",
-            error,
-        )
+    let status = marketplace::lookup(project.id()).map_err(|error| {
+        ux::problem_with("Could not read the Marketplace", "check the network", error)
     })?;
     if as_json {
         println!("{}", serde_json::to_string(&status)?);
         return Ok(());
     }
-    if !status.listed {
-        ux::info(format!("{} is not listed yet", project.name()));
-        ux::next(
-            "pitaya pack",
-            "then publish a GitHub release and open a registry pull request",
-        );
-        return Ok(());
-    }
-    if let Some(entry) = &status.entry {
-        ux::success(format!("{} is listed from {}", entry.name, entry.repo));
-    }
-    if status.verified {
-        ux::info("Verified by maintainers");
-    }
-    if let Some(stats) = &status.stats {
-        ux::info(format!(
-            "{} votes, {} downloads, {} stars",
-            stats.votes, stats.downloads, stats.stars
-        ));
-        if !stats.latest.is_empty() {
-            ux::info(format!("Latest release {}", stats.latest));
+    match &status.item {
+        None => {
+            ux::info(format!("{} is not listed yet", project.name()));
+            ux::next("pitaya publish", "release it and ask for a listing");
+        }
+        Some(item) => {
+            ux::success(format!(
+                "{} {} is listed from {}, with {} downloads",
+                item.name, item.version, item.repository, item.downloads
+            ));
+            if !item.available {
+                ux::warn("Its release is gone or was changed, so nobody can install it");
+            }
         }
     }
     if let Some(blocked) = &status.blocked {
         ux::warn(format!("Blocked: {}", blocked.reason));
     }
     Ok(())
+}
+
+fn publish_command(args: &[String]) -> anyhow::Result<()> {
+    if wants_help(args) {
+        println!("pitaya publish [patch|minor|major|<version>] [--dir <folder>] [--yes]");
+        return Ok(());
+    }
+    let (mut dir, mut is_agreed, mut words) = (".".to_owned(), false, Vec::new());
+    let mut index = 0;
+    while index < args.len() {
+        match args[index].as_str() {
+            "--dir" => dir = take(args, &mut index, "--dir")?,
+            "--yes" => is_agreed = true,
+            other if other.starts_with('-') => bail!("unknown option {other}, see pitaya --help"),
+            other => words.push(other.to_owned()),
+        }
+        index += 1;
+    }
+    if words.len() > 1 {
+        bail!("publish takes at most one version");
+    }
+    let project = Project::load(&dir)?;
+    let origin = Origin::read(&project.dir)?;
+    let listing = marketplace::lookup(project.id()).map_err(|error| {
+        ux::problem_with("Could not read the Marketplace", "check the network", error)
+    })?;
+
+    let version = match words.first() {
+        Some(wish) => publish::next_version(project.version(), wish)?,
+        None => project.version().to_owned(),
+    };
+    let is_released = origin.has_tag(&project.dir, &version)?;
+    if is_released {
+        let is_listed = listing
+            .item
+            .as_ref()
+            .is_some_and(|item| item.version == version);
+        if is_listed || !words.is_empty() {
+            return Err(ux::problem(
+                format!("Version {version} is already released"),
+                "pass patch, minor, or major for the next one",
+            ));
+        }
+    } else {
+        release(&project, &origin, &version, is_agreed)?;
+    }
+
+    ux::info(ux::muted(
+        "Waiting for the release. This can take a few minutes.",
+    ));
+    origin.wait_for_release(&version)?;
+    ux::success(format!("Released {} {version}", project.name()));
+    if listing.listed {
+        ux::info("The Marketplace finds it by itself within the hour.");
+        return Ok(());
+    }
+    match origin.ask_for_listing(project.id()) {
+        Request::Made(address) => {
+            ux::success("Asked for a place in the Marketplace");
+            ux::next(&address, "the answer comes here");
+        }
+        Request::Form(address) => {
+            ux::info("One step is left: open this page, and send the form.");
+            ux::next(&address, "");
+        }
+    }
+    Ok(())
+}
+
+/// Checks the project with its new version, asks, and pushes. Without a yes, nothing changes.
+fn release(
+    project: &Project,
+    origin: &Origin,
+    version: &str,
+    is_agreed: bool,
+) -> anyhow::Result<()> {
+    let before = Versioned::write(project, version)?;
+    let is_ready = is_ready(project, origin, version, is_agreed);
+    if !matches!(is_ready, Ok(true)) {
+        before.undo()?;
+    }
+    if !is_ready? {
+        ux::info("Nothing was published.");
+        return Err(ux::reported());
+    }
+    origin.push(&project.dir, version)
+}
+
+fn is_ready(
+    project: &Project,
+    origin: &Origin,
+    version: &str,
+    is_agreed: bool,
+) -> anyhow::Result<bool> {
+    let report = run_check(&Project::load(&project.dir)?, false)?;
+    if !report.passed(true) {
+        report.write(&mut io::stdout(), ux::paint_level)?;
+        return Err(ux::problem(
+            "The project does not pass the checks",
+            "fix the lines above, commit, and publish again",
+        ));
+    }
+    if is_agreed {
+        return Ok(true);
+    }
+    if !ux::interactive() {
+        return Err(ux::problem("publish asks before it pushes", "pass --yes"));
+    }
+    ux::info(format!(
+        "This commits version {version} and pushes it with the tag v{version} to {}.",
+        origin.repository
+    ));
+    let answer = ux::ask("Publish? (y/n)", "n")?;
+    Ok(matches!(answer.to_lowercase().as_str(), "y" | "yes"))
 }
 
 fn run_check(project: &Project, skip_build: bool) -> anyhow::Result<Report> {
